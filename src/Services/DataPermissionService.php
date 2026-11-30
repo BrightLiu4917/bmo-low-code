@@ -26,6 +26,7 @@ class DataPermissionService extends LowCodeBaseService
     private const CHANNEL_HANDLERS = [
         'region' => 'handleRegionPermission',
         'org'    => 'handleOrgPermission',
+        'manage_org' => 'handleManageOrg',
         'region_transferred' => 'handleRegionTransferred',
         'org_transferred' => 'handleOrgTransferred',
     ];
@@ -212,6 +213,36 @@ class DataPermissionService extends LowCodeBaseService
     private function handleOrgPermission(array $permissionConfig): array
     {
         return OrgPermissionService::instance()->formatOrg();
+    }
+
+    /**
+     * 处理纳管机构权限(仅 t2.manage_org_code，不包含转入机构)
+     * PS: 该渠道在 data_permissions 中需把 permission_key/symbol 配为 multiple_field，
+     *     否则会被 formatSingleFieldPermission 二次包裹成 [字段, 符号, 条件]
+     */
+    private function handleManageOrg(array $permissionConfig): array
+    {
+        // 去掉空值，避免 in ("") 命中 manage_org_code 为空的脏数据
+        $manageOrgArr = array_values(array_filter(
+            array_map(static fn ($item) => trim((string) $item), $this->getDataPermissionManageOrgArr(true)),
+            static fn ($item) => '' !== $item
+        ));
+
+        // 取不到有效机构时返回永假条件，让列表查不出数据(fail closed)
+        // 注意不能返回空数组：上层 run() 拿到空数组会当作「无数据权限条件」直接放行
+        if (empty($manageOrgArr)) {
+            return [['raw', '1 = 0']];
+        }
+
+        return [
+            [
+                'raw',
+                sprintf(
+                    't2.manage_org_code in (%s)',
+                    implode(',', array_map(fn ($item) => "\"{$item}\"", $manageOrgArr))
+                ),
+            ],
+        ];
     }
 
     /**

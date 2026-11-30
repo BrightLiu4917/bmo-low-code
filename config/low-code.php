@@ -155,6 +155,12 @@ return [
                 'permission_key' => 'manage_org_code',
             ],
             [
+                'title' => '纳管机构#仅纳管字段',
+                'code' => 'manage_org',
+                'symbol' => 'multiple_field',
+                'permission_key' => 'multiple_field',
+            ],
+            [
                 'title' => '地区编码',
                 'code' => 'region',
                 'symbol' => 'multiple_field',

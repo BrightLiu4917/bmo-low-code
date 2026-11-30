@@ -126,6 +126,18 @@ DataPermissionService::instance()
 //  ->setMappingField(['被替换的字段 如:manage_org_code'=>'业务所需字段 如:biz_org_code'])//映射业务字段
    ->run();
 ```
+
+数据权限渠道（`data_permissions.code` / low_code_list `data_permission_code`）：
+
+| code | 权限条件 | data_permissions 配置 |
+| --- | --- | --- |
+| `region` | 区域层级（`t1.curr_addr_*`） | `symbol=multiple_field` |
+| `org` | `manage_org_code in (...)` | `symbol=in`、`permission_key=manage_org_code` |
+| `manage_org` | `t2.manage_org_code in (...)`，不含转入；无有效机构时为 `1 = 0`（查不出数据） | `symbol=multiple_field` |
+| `region_transferred` | 区域 + 转入机构任一字段 | `symbol=multiple_field` |
+| `org_transferred` | `manage_org_code` + 转入机构任一字段 | `symbol=multiple_field` |
+
+非 `multiple_field` 的渠道会把 handler 返回值当字段值再包裹一层，新增渠道时注意别配错。
 -----
 
 ### dependencies
