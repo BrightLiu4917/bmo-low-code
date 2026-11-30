@@ -50,6 +50,36 @@ final class DtCapybaraServiceRcApiService extends LowCodeBaseService
     }
 
     /**
+     * 根据机构编码获取机构信息
+     *
+     * 机构不存在时资源中心返回 data:null，这里统一返回空数组
+     */
+    public function getOrgByCode(string $orgCode): array
+    {
+        if ($orgCode === '') {
+            return [];
+        }
+
+        return (array) Cacheable::ORG_INFO_BY_CODE
+            ->make($orgCode)
+            ->remember(
+                60 * 60 * 6,
+                fn () => (array) Arr::get(
+                    Http::asJson()
+                        ->retry(2)
+                        ->timeout(5)
+                        ->get(
+                            $this->baseUriVia().'innerapi/org/get-by-code',
+                            ['org_code' => $orgCode]
+                        )
+                        ->json(),
+                    'data',
+                    []
+                )
+            );
+    }
+
+    /**
      * 患者检验指标历史列表
      *
      * @throws \RuntimeException

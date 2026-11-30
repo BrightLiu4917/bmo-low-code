@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BrightLiu\LowCode\Resources\Resident\ResidentArchive;
 
+use BrightLiu\LowCode\Services\DtCapybaraServiceRcApiService;
 use BrightLiu\LowCode\Tools\BetterArr;
 use BrightLiu\LowCode\Tools\Human;
 use BrightLiu\LowCode\Tools\Mask;
@@ -62,6 +63,10 @@ class BasicInfoResource extends JsonResource
             '_biz_mng_flg' => $info['biz_mng_flg'] ?? 0,
             '_manage_status' => $info['manage_status'] ?? 0,
 
+            // 纳管机构
+            'manage_org_code' => $info['manage_org_code'] ?? '',
+            'manage_org_name' => $this->resolveManageOrgName($info),
+
             // 人群分类
             'crowds' => collect($this['crowd_info'] ?? [])
                 ->map(fn ($crowd) => ['id' => $crowd->group_id ?? '', 'name' => $crowd->group_name ?? ''])
@@ -78,6 +83,30 @@ class BasicInfoResource extends JsonResource
             // 是否归档
             'is_archived' => $isArchived ? 1 : 0,
         ];
+    }
+
+    /**
+     * 解析纳管机构名称
+     *
+     * 机构编码取自场景表，名称以资源中心为准；资源中心取不到时回退场景表中的名称
+     */
+    protected function resolveManageOrgName(array $info): string
+    {
+        $orgCode = (string) ($info['manage_org_code'] ?? '');
+
+        if ($orgCode !== '') {
+            try {
+                $orgName = (string) (DtCapybaraServiceRcApiService::make()->getOrgByCode($orgCode)['org_name'] ?? '');
+
+                if ($orgName !== '') {
+                    return $orgName;
+                }
+            } catch (\Throwable $e) {
+                // 资源中心异常时使用场景表中的机构名称
+            }
+        }
+
+        return (string) ($info['manage_org_name'] ?? '');
     }
 
     /**

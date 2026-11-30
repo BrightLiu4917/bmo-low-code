@@ -55,6 +55,11 @@ enum Cacheable: string
 
     /* --------------------------------------------------------------- */
 
+    // 资源中心-机构信息（按机构编码）
+    case ORG_INFO_BY_CODE = 'rc:org_info_by_code';
+
+    /* --------------------------------------------------------------- */
+
     // 全科绑定慢病场景列表
     case CHRONIC_BIND_SCENE_LIST = 'lc:chronic_bind_scene_list';
 
