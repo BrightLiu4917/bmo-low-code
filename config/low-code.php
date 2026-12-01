@@ -134,7 +134,7 @@ return [
     //使用什么字段作为区域权限条件 默认 region_code
     'use-region-code'=> env('USE_REGION_CODE','4602'),
 
-    // 从共享机构获取患者的所需人群分类
+    // 是否从共享配置表(org_share_manage)获取共享的人群分类。关闭时仅查本机构的人群
     'crowd-group-from-share-org-enabled' => env('CROWD_GROUP_FROM_SHARE_ORG_ENABLED', false),
 
     // 指定可排序字段的数据类型，逗号分隔

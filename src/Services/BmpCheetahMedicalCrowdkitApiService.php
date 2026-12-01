@@ -55,7 +55,8 @@ final class BmpCheetahMedicalCrowdkitApiService extends LowCodeBaseService
     public function getCrowds(int $selectType = 1, int $isEnabled = -1): array
     {
         $args = [
-            'org_codes' => CrowdKitService::make()->getQueryCrowdTypeOrgCodes(),
+            // 仅传本机构，共享人群模型由中台按 org_share_manage 自行处理
+            'org_codes' => [$this->getAffiliatedOrgCode()],
             'arc_code'=> $this->getArcCode(),
             'sys_code' => $this->getSystemCode(),
             'disease_code' => $this->getDiseaseCode(),
@@ -75,7 +76,7 @@ final class BmpCheetahMedicalCrowdkitApiService extends LowCodeBaseService
         $data = Http::asJson()->post($this->baseUriVia() . 'innerapi/userGroup/page',$args)->json();
 
         Logger::BMP_GET_CROWD_TYPE->debug('获取人群分类', [
-            'org_codes' => $this->getManageOrgCode(),
+            'org_codes' => $args['org_codes'],
             'sys_code' => $this->getSystemCode(),
             'disease_code' => $this->getDiseaseCode(),
             'scene_code' => $this->getSceneCode(),
