@@ -8,6 +8,7 @@ use BrightLiu\LowCode\Enums\Foundation\Logger;
 use BrightLiu\LowCode\Support\CrowdConnection;
 use BrightLiu\LowCode\Traits\Context\WithContext;
 use Gupo\BetterLaravel\Traits\WithRescue;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -201,6 +202,58 @@ final class CrowdKitService extends LowCodeBaseService
         return $orgCodes;
     }
 
+    /**
+     * 获取共享给当前机构的人群模型编号(即 user_group.id)
+     * PS: 共享关系来源于 org_share_manage 表，share_type=1(人群模型)时 share_item_id 存人群模型编号
+     *
+     * @return array<int, int>
+     */
+    public function getSharedCrowdGroupIds(): array
+    {
+        if (!config('low-code.crowd-group-from-share-org-enabled', false)) {
+            return [];
+        }
+
+        $orgShareManageTable = 'org_share_manage';
+
+        try {
+            return CrowdConnection::connection()
+                ->table($orgShareManageTable)
+                ->where('share_type', 1)
+                ->where('recipient_org_code', $this->getAffiliatedOrgCode())
+                ->where('disease_code', $this->getDiseaseCode())
+                ->where('scene_code', $this->getSceneCode())
+                ->where('is_deleted', 0)
+                ->pluck('share_item_id')
+                ->map(fn ($groupId) => (int) $groupId)
+                ->unique()
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            Logger::LARAVEL->error('获取共享人群模型失败，无法从共享人群模型获取患者的所需人群分类', [
+                'affiliated_org_code' => $this->getAffiliatedOrgCode(),
+                'error_message' => $e->getMessage(),
+            ]);
+
+            return [];
+        }
+    }
+
+    /**
+     * 人群分类机构范围条件：本机构的人群 OR 从共享机构(org_share_manage 共享配置)获取的人群模型
+     * PS: 共享人群模型编号直接由 getSharedCrowdGroupIds() 查共享配置表得出，不依赖共享机构接口
+     */
+    private function whereCrowdGroupFromSharedOrgScope(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query) {
+            $query->where('t2.org_code', $this->getAffiliatedOrgCode());
+
+            if (!empty($sharedGroupIds = $this->getSharedCrowdGroupIds())) {
+                $query->orWhereIn('t2.id', $sharedGroupIds);
+            }
+        });
+    }
+
     public function getCrowdTypes(string $empi, bool $excludeBaseline = false): array
     {
         $featureCrowdTable = config('low-code.bmo-baseline.database.crowd-type-table', '');
@@ -210,7 +263,7 @@ final class CrowdKitService extends LowCodeBaseService
         return CrowdConnection::connection()
             ->table($featureCrowdTable . ' as t1')
             ->join($userGroupTable . ' as t2', 't2.id', '=', 't1.group_id')
-            ->whereIn('t2.org_code', $this->getQueryCrowdTypeOrgCodes())
+            ->where(fn (Builder $query) => $this->whereCrowdGroupFromSharedOrgScope($query))
             ->where('t2.disease_code', $this->getDiseaseCode())
             ->where('t2.scene_code', $this->getSceneCode())
             ->where('t1.empi', $empi)
@@ -236,7 +289,7 @@ final class CrowdKitService extends LowCodeBaseService
         return CrowdConnection::connection()
             ->table($featureCrowdTable . ' as t1')
             ->join($userGroupTable . ' as t2', 't2.id', '=', 't1.group_id')
-            ->whereIn('t2.org_code', $this->getQueryCrowdTypeOrgCodes())
+            ->where(fn (Builder $query) => $this->whereCrowdGroupFromSharedOrgScope($query))
             ->where('t2.disease_code', $this->getDiseaseCode())
             ->where('t2.scene_code', $this->getSceneCode())
             ->whereIn('t1.empi', $empis)
