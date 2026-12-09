@@ -75,18 +75,6 @@ final class BmpCheetahMedicalCrowdkitApiService extends LowCodeBaseService
 
         $data = Http::asJson()->post($this->baseUriVia() . 'innerapi/userGroup/page',$args)->json();
 
-        Logger::BMP_GET_CROWD_TYPE->debug('获取人群分类', [
-            'org_codes' => $args['org_codes'],
-            'sys_code' => $this->getSystemCode(),
-            'disease_code' => $this->getDiseaseCode(),
-            'scene_code' => $this->getSceneCode(),
-            'tenant_id' => $this->getTenantId(),
-            'arc_code'=> $this->getArcCode(),
-            'select_type' => $selectType,
-            'uri'=>'innerapi/userGroup/page',
-            'result'=>$data
-        ]);
-
         if ($data['code'] != 200) {
             throw new ServiceException($data['message']);
         }

@@ -50,24 +50,30 @@ class BmoAuthApiService extends LowCodeBaseService
         $response = Cacheable::USER_CENTER_TOKEN->remember(
             $token . ':' . $arcCode,
             15 * 60,
-            fn () => Http::timeout(10)->asJson()->retry(2, 500) // 重试2次，间隔500毫秒
-                ->withHeaders(
-                    [
-                        'AppId'         => $appId,
-                        'AppSecret'     => $appSecret,
-                        'Authorization' => $token,
-                    ]
-                )->get(
-                    $this->baseUri.'/innerapi/get-user-by-token',
-                    ['arc_code' => $arcCode]
-                )->json()
+            function () use ($appId, $appSecret, $token, $arcCode) {
+                $response = Http::timeout(10)->asJson()->retry(2, 500) // 重试2次，间隔500毫秒
+                    ->withHeaders(
+                        [
+                            'AppId'         => $appId,
+                            'AppSecret'     => $appSecret,
+                            'Authorization' => $token,
+                        ]
+                    )->get(
+                        $this->baseUri.'/innerapi/get-user-by-token',
+                        ['arc_code' => $arcCode]
+                    )->json();
+
+                // 仅在真正请求时记录日志
+                Logger::BMO_AUTH_DEBUG->info('获取用户中心数据', [
+                    'token_prefix' => substr($token, 0, 8).'...',
+                    'arc_code'     => $arcCode,
+                    'response'     => $response,
+                ]);
+
+                return $response;
+            }
         );
 
-        Logger::BMO_AUTH_DEBUG->info('获取用户中心数据', [
-            'token_prefix' => substr($token, 0, 8).'...',
-            'arc_code'     => $arcCode,
-            'response'     => $response,
-        ]);
         return $response['data'] ?? [];
     }
 
