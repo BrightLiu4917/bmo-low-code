@@ -220,6 +220,9 @@ return [
 
         // 是否从资源中心 CDR 补充检验历史
         'cdr-source-enabled' => env('BLC_RESIDENT_METRIC_CDR_SOURCE_ENABLED', false),
+
+        // 是否从资源中心 CDR 补充生命体征历史
+        'cdr-vital-sign-source-enabled' => env('BLC_RESIDENT_METRIC_CDR_VITAL_SIGN_SOURCE_ENABLED', false),
     ],
 
     // 患者字段枚举&元信息配置

@@ -103,4 +103,29 @@ final class DtCapybaraServiceRcApiService extends LowCodeBaseService
 
         return (array) ($response['data'] ?? []);
     }
+
+    /**
+     * 患者生命体征指标历史列表
+     *
+     * @throws \RuntimeException
+     */
+    public function getPatientVitalSignHistory(array $params): array
+    {
+        $response = Http::asJson()
+            ->retry(2)
+            ->timeout(30)
+            ->post(
+                $this->baseUriVia().'innerapi/patient/vital-sign/history',
+                $params
+            )
+            ->json();
+
+        if (!is_array($response) || ($response['code'] ?? null) != 200) {
+            $message = is_array($response) ? ($response['message'] ?? null) : null;
+
+            throw new \RuntimeException((string) ($message ?: '资源中心生命体征历史查询失败'));
+        }
+
+        return (array) ($response['data'] ?? []);
+    }
 }

@@ -32,4 +32,7 @@ final class DataSourceEnum extends BaseEnum
 
     #[Message('检验报告')]
     public const CDR_TEST = 10;
+
+    #[Message('生命体征')]
+    public const CDR_VITAL_SIGN = 11;
 }

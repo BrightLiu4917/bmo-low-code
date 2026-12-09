@@ -85,6 +85,7 @@ class ResidentMetricCdrService extends BaseService
                 ->table('patient_field_cdr_mapping')
                 ->where('org_code', $orgCode)
                 ->whereIn('field_key', $metricIds)
+                ->where('cdr_source_type', 'test')
                 ->where('status', 1)
                 ->where('is_deleted', 0)
                 ->get(['field_key', 'cdr_field_key']);

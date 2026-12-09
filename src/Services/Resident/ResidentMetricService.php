@@ -240,6 +240,15 @@ class ResidentMetricService extends BaseService
             }
         }
 
+        // CDR 生命体征历史与检验历史同级扩展，开关与失败兜底各自独立
+        $cdrVitalSignSrv = ResidentMetricCdrVitalSignService::make();
+        if ($cdrVitalSignSrv->enabled()) {
+            $cdrVitalSignRows = $cdrVitalSignSrv->getRows($empi, $metricId, $minDate, $maxDate);
+            if ($cdrVitalSignRows !== []) {
+                $rows = $cdrVitalSignSrv->merge($rows, $cdrVitalSignRows, $sort ?: 'asc');
+            }
+        }
+
         return $rows;
     }
 
@@ -274,6 +283,11 @@ class ResidentMetricService extends BaseService
         $cdrSrv = ResidentMetricCdrService::make();
         if ($cdrSrv->enabled()) {
             $count += $cdrSrv->getCount($empi, $metricId, $minDate, $maxDate);
+        }
+
+        $cdrVitalSignSrv = ResidentMetricCdrVitalSignService::make();
+        if ($cdrVitalSignSrv->enabled()) {
+            $count += $cdrVitalSignSrv->getCount($empi, $metricId, $minDate, $maxDate);
         }
 
         return $count;
@@ -790,6 +804,17 @@ class ResidentMetricService extends BaseService
             }
         }
 
+        // CDR 生命体征历史与检验历史同级扩展，开关与失败兜底各自独立
+        $cdrVitalSignSrv = ResidentMetricCdrVitalSignService::make();
+        if ($cdrVitalSignSrv->enabled()) {
+            $cdrVitalSignRows = $cdrVitalSignSrv->getRows($empi, $metricId, $minDate, $maxDate);
+            if ($cdrVitalSignRows !== []) {
+                $page->setCollection(collect(
+                    $cdrVitalSignSrv->merge($page->getCollection()->all(), $cdrVitalSignRows, $sort ?: 'desc')
+                ));
+            }
+        }
+
         return $page;
     }
 
@@ -920,9 +945,22 @@ class ResidentMetricService extends BaseService
         $cdrSrv = ResidentMetricCdrService::make();
         $cdrRowsByField = $cdrSrv->enabled() ? $cdrSrv->getRowsByMetric($empi, $metricIds) : [];
 
+        // CDR 生命体征历史，与检验历史同级扩展，开关与失败兜底各自独立
+        $cdrVitalSignSrv = ResidentMetricCdrVitalSignService::make();
+        $cdrVitalSignRowsByField = $cdrVitalSignSrv->enabled()
+            ? $cdrVitalSignSrv->getRowsByMetric($empi, $metricIds)
+            : [];
+
         // 按指标入参顺序组装返回
         return collect($metricIds)
-            ->map(function (string $metricId) use ($residentInfo, $latestRecords, $cdrSrv, $cdrRowsByField) {
+            ->map(function (string $metricId) use (
+                $residentInfo,
+                $latestRecords,
+                $cdrSrv,
+                $cdrRowsByField,
+                $cdrVitalSignSrv,
+                $cdrVitalSignRowsByField
+            ) {
                 $value = $residentInfo[$metricId] ?? null;
                 $latest = $latestRecords[$metricId] ?? null;
                 $latestAt = $latest['latest_time'] ?? null;
@@ -937,6 +975,20 @@ class ResidentMetricService extends BaseService
                         'data_source' => $dataSource,
                         'latest_id' => $latestId,
                     ], $cdrRows);
+                    $value = $current['value'];
+                    $latestAt = $current['latest_at'];
+                    $dataSource = $current['data_source'];
+                    $latestId = $current['latest_id'];
+                }
+
+                $cdrVitalSignRows = $cdrVitalSignRowsByField[$metricId] ?? [];
+                if ($cdrVitalSignRows !== []) {
+                    $current = $cdrVitalSignSrv->applyLatest([
+                        'value' => $value,
+                        'latest_at' => $latestAt,
+                        'data_source' => $dataSource,
+                        'latest_id' => $latestId,
+                    ], $cdrVitalSignRows);
                     $value = $current['value'];
                     $latestAt = $current['latest_at'];
                     $dataSource = $current['data_source'];
