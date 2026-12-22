@@ -184,7 +184,8 @@ class LowCodeListService extends LowCodeBaseService
         bool $isSimplePaginate = false,
         array $columns = [],
         bool $forceAppender = false,
-        array $customAppenders = []
+        array $customAppenders = [],
+        array $customConfig = []
     ) {
         try {
             // 解析code(code中可能携带中台的人群ID)
@@ -204,7 +205,7 @@ class LowCodeListService extends LowCodeBaseService
             $bizSceneTable = $queryEngine->table ?? '';
             foreach ($inputArgs as $value) {
                 $listCode = $value['code'] ?? '';
-                $config   = $list[$listCode] ?? [];
+                $config   = array_merge($list[$listCode] ?? [], $customConfig);
 
                 //3. 构建查询条件组
                 $builtQuery = $this->buildQueryConditions(
