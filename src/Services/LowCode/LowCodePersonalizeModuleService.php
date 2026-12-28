@@ -34,9 +34,16 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
 
             $subModuleIds = LowCodePersonalizeModule::normalizeIds((array) ($item['sub_module_ids'] ?? []));
 
+            // 前端未传 showStatus 时默认为 true
+            $metadata = $item['metadata'] ?? [];
+            if (!is_array($metadata['meta'] ?? [])) {
+                $metadata['meta'] = [];
+            }
+            $metadata['meta']['showStatus'] ??= true;
+
             return [
                 'title' => $item['title'] ?? '',
-                'metadata' => $item['metadata'] ?? [],
+                'metadata' => $metadata,
                 'module_ids' => $moduleIds,
                 'sub_module_ids' => $subModuleIds,
                 'module_type' => $item['module_type'] ?? $defaultModuleType,
