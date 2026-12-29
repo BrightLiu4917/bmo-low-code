@@ -27,6 +27,9 @@ return [
 
         'options' => [
             'force_index' => env('BLC_CUSTOM_QUERY_FORCE_INDEX', false),
+
+            // 场景表连宽表时，INNER JOIN 是否切换为 STRAIGHT_JOIN（优化查询速度，强制按书写顺序连接，仅 MySQL）
+            'straight_join' => env('BLC_CUSTOM_QUERY_STRAIGHT_JOIN', false),
         ]
     ],
 

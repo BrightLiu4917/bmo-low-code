@@ -205,7 +205,7 @@ class MysqlQueryBuilder extends DefaultQueryBuilder implements ILowCodeQueryBuil
                 ->select($this->buildEmpiSelect($this->recommendSortEmpi('t2.empi')));
         } elseif ($hasBizScene && $hasWidthTable) {
             $this->queryEngine->useTable($this->recommendIndex($bizSceneTable, 't2'))
-                ->innerJoin($this->recommendIndex($widthTable, 't1'), 't2.empi', '=', 't1.empi')
+                ->optimizedJoin($this->recommendIndex($widthTable, 't1'), 't2.empi', '=', 't1.empi')
                 // innerJoin 宽表后以 t1 为驱动表，故固定在 t1.empi 上分页/排序
                 ->select($this->buildEmpiSelect('t1.empi'));
         } elseif ($hasCrowdType && $hasWidthTable) {

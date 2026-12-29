@@ -4,6 +4,8 @@ namespace BrightLiu\LowCode\Core\Abstracts;
 
 use Illuminate\Support\Arr;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Grammars\MySqlGrammar;
+use BrightLiu\LowCode\Core\Grammars\StraightJoinMySqlGrammar;
 use BrightLiu\LowCode\Enums\HeaderEnum;
 use BrightLiu\LowCode\Enums\Foundation\Logger;
 use Illuminate\Support\Facades\Log;
@@ -57,6 +59,7 @@ abstract class QueryEngineAbstract implements QueryEngineContract
     const JOIN_LEFT = 'left';
     const JOIN_RIGHT = 'right';
     const JOIN_CROSS = 'cross';
+    const JOIN_STRAIGHT = StraightJoinMySqlGrammar::JOIN_TYPE;
 
     /**
      * 自动连接数据库（双模式支持）
@@ -708,6 +711,12 @@ abstract class QueryEngineAbstract implements QueryEngineContract
         // 如果查询构建器已初始化，立即应用 JOIN
         if ($this->queryBuilder) {
 
+            if ($type == self::JOIN_STRAIGHT) {
+                $this->applyStraightJoin($this->queryBuilder, $table, $first, $operator, $second);
+
+                return $this;
+            }
+
             if ($type == 'inner'){
                 $method = 'Join';
             }else{
@@ -1042,6 +1051,11 @@ abstract class QueryEngineAbstract implements QueryEngineContract
      */
     protected function applyJoinToBuilder(Builder $builder, array $join): void
     {
+        if (self::JOIN_STRAIGHT === $join['type']) {
+            $this->applyStraightJoin($builder, $join['table'], $join['first'], $join['operator'], $join['second']);
+            return;
+        }
+
         $method = $join['type'] . 'Join';
 
         if (!method_exists($builder, $method)) {
@@ -1088,6 +1102,49 @@ abstract class QueryEngineAbstract implements QueryEngineContract
         string $second = null
     ): self {
         return $this->join($table, $first, $operator, $second, self::JOIN_INNER);
+    }
+
+    /**
+     * 添加 STRAIGHT_JOIN 关系（强制按书写顺序连接，仅 MySQL 语法生效）
+     */
+    public function straightJoin(
+        $table,
+        string $first,
+        string $operator = '=',
+        string $second = null
+    ): self {
+        return $this->join($table, $first, $operator, $second, self::JOIN_STRAIGHT);
+    }
+
+    /**
+     * 添加 INNER JOIN 关系；config low-code.custom-query.options.straight_join 开启时切换为 STRAIGHT_JOIN
+     */
+    public function optimizedJoin(
+        $table,
+        string $first,
+        string $operator = '=',
+        string $second = null
+    ): self {
+        return config('low-code.custom-query.options.straight_join', false)
+            ? $this->straightJoin($table, $first, $operator, $second)
+            : $this->innerJoin($table, $first, $operator, $second);
+    }
+
+    /**
+     * 将 STRAIGHT_JOIN 应用到查询构建器；非 MySQL 语法时退化为 INNER JOIN
+     */
+    protected function applyStraightJoin(Builder $builder, $table, $first, $operator, $second): void
+    {
+        if (!$builder->grammar instanceof MySqlGrammar) {
+            $builder->join($table, $first, $operator, $second);
+            return;
+        }
+
+        if (!$builder->grammar instanceof StraightJoinMySqlGrammar) {
+            $builder->grammar = (new StraightJoinMySqlGrammar)->setTablePrefix($builder->grammar->getTablePrefix());
+        }
+
+        $builder->join($table, $first, $operator, $second, self::JOIN_STRAIGHT);
     }
 
 }
