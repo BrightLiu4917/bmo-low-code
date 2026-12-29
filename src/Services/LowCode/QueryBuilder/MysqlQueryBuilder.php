@@ -197,7 +197,7 @@ class MysqlQueryBuilder extends DefaultQueryBuilder implements ILowCodeQueryBuil
         if ($hasBizScene && $hasCrowdType && $hasWidthTable) {
             $this->queryEngine->useTable($this->recommendIndex($crowdTypeTable, 't3'))
                 ->innerJoin($this->recommendIndex($widthTable, 't1'), 't3.empi', '=', 't1.empi')
-                ->innerJoin($this->recommendIndex($bizSceneTable, 't2'), 't1.empi', '=', 't2.empi')
+                ->optimizedJoin($this->recommendIndex($bizSceneTable, 't2'), 't1.empi', '=', 't2.empi')
                 ->select($this->buildEmpiSelect($this->recommendSortEmpi('t2.empi')));
         } elseif ($hasBizScene && $hasCrowdType) {
             $this->queryEngine->useTable($this->recommendIndex($bizSceneTable, 't2'))
