@@ -30,9 +30,15 @@ final class LowCodeCombiService extends BaseService
                         ? LowCodePersonalizeModuleService::make()->getModuleManageProjectIds($moduleId)
                         : [];
                     // 没有可选方案时不回落到人群，避免管理路径 tab 查出全部人群患者
-                    $item['filters'] = array_merge($item['filters'] ?? [], $projectIds !== []
-                        ? [['t2.manage_proj_id', 'in', $projectIds]]
-                        : [['raw', '1 = 0']]);
+                    // 方案中含 0（全部）时不带 manage_proj_id 条件，查询任意管理路径
+                    if (in_array('0', $projectIds, true)) {
+                        $manageFilters = [];
+                    } else {
+                        $manageFilters = $projectIds !== []
+                            ? [['t2.manage_proj_id', 'in', $projectIds]]
+                            : [['raw', '1 = 0']];
+                    }
+                    $item['filters'] = array_merge($item['filters'] ?? [], $manageFilters);
                 } else {
                     $originalCrowdIds = $exploded['crowd_ids'] ?? [];
                     if ($moduleId > 0) {

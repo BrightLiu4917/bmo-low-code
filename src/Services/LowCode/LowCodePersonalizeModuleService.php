@@ -7,6 +7,7 @@ namespace BrightLiu\LowCode\Services\LowCode;
 use BrightLiu\LowCode\Enums\Foundation\Logger;
 use BrightLiu\LowCode\Models\LowCodeCrowdLayer;
 use BrightLiu\LowCode\Models\LowCodePersonalizeModule;
+use BrightLiu\LowCode\Services\BmpCheetahMedicalCrowdkitApiService;
 use BrightLiu\LowCode\Services\BmpCheetahMedicalPlatformApiService;
 use BrightLiu\LowCode\Services\LowCodeBaseService;
 use BrightLiu\LowCode\Support\CrowdConnection;
@@ -15,6 +16,7 @@ use BrightLiu\LowCode\Traits\Context\WithOrgContext;
 use Gupo\BetterLaravel\Exceptions\ServiceException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -120,6 +122,59 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
         });
 
         return true;
+    }
+
+    /**
+     * 初始化预设「本机构患者」菜单模块（关联基线人群 + 管理路径「全部」）。
+     * 当前机构/病种/场景下已有任意菜单模块时跳过。
+     *
+     * @return bool 是否执行了预设插入
+     */
+    public function initPreset(): bool
+    {
+        $exists = LowCodePersonalizeModule::query()
+            ->where('org_code', $this->getAffiliatedOrgCode())
+            ->where('disease_code', $this->getDiseaseCode())
+            ->where('scene_code', $this->getSceneCode())
+            ->exists();
+        if ($exists) {
+            return false;
+        }
+
+        $baselineCrowdId = '';
+        foreach (BmpCheetahMedicalCrowdkitApiService::make()->getCrowds(9) as $crowd) {
+            if (isset($crowd['select_type']) && 9 !== (int) $crowd['select_type']) {
+                continue;
+            }
+
+            $baselineCrowdId = trim((string) ($crowd['user_group_id'] ?? $crowd['id'] ?? ''));
+            if ('' !== $baselineCrowdId) {
+                break;
+            }
+        }
+        if ('' === $baselineCrowdId) {
+            throw new ServiceException('未找到基线人群');
+        }
+
+        return $this->save([[
+            'title' => '本机构患者',
+            'module_type' => 'crowd_patients',
+            'module_ids' => [$baselineCrowdId],
+            // 0 = 管理路径「全部」
+            'sub_module_ids' => ['0'],
+            'metadata' => [
+                'meta' => [
+                    'icon' => 'sidebar-team',
+                    'title' => '本机构患者',
+                    'component' => '/Patient/ManagedPatient',
+                    'customize' => true,
+                    'keepAlive' => true,
+                    'showCrowd' => false,
+                    'showStatus' => true,
+                ],
+                'path' => '/Patient/' . Str::uuid()->toString(),
+            ],
+        ]], 'crowd_patients');
     }
 
     private function reuseCrowdLayersByMetadataPath(Collection $historyModules): void
