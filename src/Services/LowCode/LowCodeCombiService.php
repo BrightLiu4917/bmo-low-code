@@ -6,6 +6,7 @@ namespace BrightLiu\LowCode\Services\LowCode;
 
 use BrightLiu\LowCode\Enums\Foundation\Cacheable;
 use BrightLiu\LowCode\Models\LowCodeList;
+use BrightLiu\LowCode\Services\LowCode\BuiltinMenu\BuiltinMenuRegistry;
 use Gupo\BetterLaravel\Service\BaseService;
 
 final class LowCodeCombiService extends BaseService
@@ -25,7 +26,12 @@ final class LowCodeCombiService extends BaseService
                 $moduleId = (int) ($exploded['personalize_module_id'] ?? 0);
                 $queryScope = $this->resolveQueryScope((string) $exploded['code']);
 
-                if (LowCodeList::QUERY_SCOPE_MANAGE_PATH === $queryScope) {
+                // 内置菜单：组合 code 第三段为内置菜单 ID，固定补上菜单的查询条件，不走人群/管理路径条件
+                $builtinMenu = BuiltinMenuRegistry::find((string) ($exploded['personalize_module_id'] ?? ''));
+
+                if (null !== $builtinMenu) {
+                    $item['filters'] = array_merge($item['filters'] ?? [], $builtinMenu->filters());
+                } elseif (LowCodeList::QUERY_SCOPE_MANAGE_PATH === $queryScope) {
                     $projectIds = $moduleId > 0
                         ? LowCodePersonalizeModuleService::make()->getModuleManageProjectIds($moduleId)
                         : [];

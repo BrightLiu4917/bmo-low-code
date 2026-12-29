@@ -9,6 +9,7 @@ use BrightLiu\LowCode\Resources\PersonalizeMenu\ListResource;
 use BrightLiu\LowCode\Resources\PersonalizeMenu\RoutesResource;
 use BrightLiu\LowCode\Models\LowCodePersonalizeModule;
 use BrightLiu\LowCode\Services\LowCode\LowCodePersonalizeModuleService;
+use BrightLiu\LowCode\Services\LowCode\BuiltinMenu\BuiltinMenuRegistry;
 use BrightLiu\LowCode\Traits\Context\WithOrgContext;
 use Gupo\BetterLaravel\Http\BaseController;
 use Illuminate\Http\JsonResponse;
@@ -55,6 +56,11 @@ final class LowCodePersonalizeModuleController extends BaseController
                                         ->where('module_type', $moduleType)
                                         ->orderByDesc('weight')
                                         ->get(['id', 'title', 'module_id', 'module_ids', 'module_meta', 'sub_module_ids', 'module_type', 'metadata', 'created_at']);
+
+        // 在 Resource 处理前，固定在末尾追加已开启的内置菜单（内置菜单均为 crowd_patients 类型）
+        if ('crowd_patients' === $moduleType) {
+            $data->push(...BuiltinMenuRegistry::modules());
+        }
 
         return $this->responseData($data, RoutesResource::class);
     }

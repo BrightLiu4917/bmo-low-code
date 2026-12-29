@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Cache;
 use BrightLiu\LowCode\Services\LowCode\LowCodeListService;
 use BrightLiu\LowCode\Services\CrowdKitService;
 use BrightLiu\LowCode\Services\LowCode\LowCodeCombiService;
+use BrightLiu\LowCode\Services\LowCode\BuiltinMenu\BuiltinMenuRegistry;
 use BrightLiu\LowCode\Services\LowCode\AdminPreferenceService;
 use BrightLiu\LowCode\Services\LowCode\ColumnAppender\AppenderManager;
 use BrightLiu\LowCode\Services\PatientColumnContext;
@@ -84,7 +85,9 @@ final class LowCodeV2ListController extends BaseController
                     'module_type',
                     'metadata',
                     'created_at',
-                ])->map(function (
+                ])->push( // 末尾追加已开启的内置菜单，使其 path 进入 route_group
+                    ...BuiltinMenuRegistry::modules()
+                )->map(function (
                     LowCodePersonalizeModule $item,
                 ) {
                     $virtual = new LowCodeList([
@@ -97,6 +100,8 @@ final class LowCodeV2ListController extends BaseController
                         ],
                     ]);
                     $virtual->setAttribute('has_manage_path', $item->resolveManageProjectIds() !== []);
+                    // 菜单 ID 可能是非数字的内置菜单 ID，不能用会被 cast 成 int 的 id
+                    $virtual->setAttribute('personalize_module_id', (string) $item->getKey());
 
                     return $virtual;
                 });
@@ -134,7 +139,7 @@ final class LowCodeV2ListController extends BaseController
                             $listItem['code'] = $combiSrv->combiListCode(
                                 (string) $listItem['code'],
                                 (string) $personalizeModule->code,
-                                (string) $personalizeModule->id
+                                (string) $personalizeModule->personalize_module_id
                             );
 
                             $personalizeList->push($listItem);
@@ -182,6 +187,12 @@ final class LowCodeV2ListController extends BaseController
         $data = $srv->pre(
             LowCodeCombiService::instance()->resolveListCode($code)
         );
+
+        try {
+            // 内置菜单下去掉已被菜单固定的筛选项
+            $data = BuiltinMenuRegistry::handlePreConfig($code, $data);
+        } catch (\Throwable $e) {
+        }
 
         try {
             $data['pre_config']['column'] = AdminPreferenceService::make()

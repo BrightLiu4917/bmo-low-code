@@ -19,6 +19,16 @@ return [
         'enabled' => env('BLC_PERSONALIZE_MANAGE_PATH_ENABLED', false),
     ],
 
+    // 内置个性化菜单（系统提供，不入库，固定追加在个性化菜单 routes 末尾）。
+    // 每个菜单一个子项，对应 Services/LowCode/BuiltinMenu/Menus/ 下的类（类的 configName() 即子项名）。
+    // 所有开关默认关闭；env 命名规则：BLC_BUILTIN_MENU_{菜单名}_ENABLED
+    'builtin-menus' => [
+        // 指派给我的患者
+        'assigned-patients' => [
+            'enabled' => env('BLC_BUILTIN_MENU_ASSIGNED_PATIENTS_ENABLED', false),
+        ],
+    ],
+
     // 自定义查询构建器
     'custom-query' => [
         'enabled' => env('BLC_CUSTOM_QUERY_ENABLED', false),
