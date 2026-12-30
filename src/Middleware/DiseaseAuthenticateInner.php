@@ -58,7 +58,8 @@ class DiseaseAuthenticateInner
 
         OrgContext::init(
             (string) $request->header(HeaderEnum::ORG_ID, $request->input('org_code', '')),
-            (string) $request->header(HeaderEnum::ARC_CODE, $request->input('arc_code', ''))
+            (string) $request->header(HeaderEnum::ARC_CODE, $request->input('arc_code', '')),
+            affiliatedOrgCode: (string) $request->input('affiliated_org_code', '')
         );
 
         AuthContext::init(

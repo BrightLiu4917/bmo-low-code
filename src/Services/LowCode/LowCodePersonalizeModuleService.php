@@ -132,12 +132,7 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
      */
     public function initPreset(): bool
     {
-        $exists = LowCodePersonalizeModule::query()
-            ->where('org_code', $this->getAffiliatedOrgCode())
-            ->where('disease_code', $this->getDiseaseCode())
-            ->where('scene_code', $this->getSceneCode())
-            ->exists();
-        if ($exists) {
+        if ($this->presetExists()) {
             return false;
         }
 
@@ -156,25 +151,44 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
             throw new ServiceException('未找到基线人群');
         }
 
-        return $this->save([[
-            'title' => '本机构患者',
-            'module_type' => 'crowd_patients',
-            'module_ids' => [$baselineCrowdId],
-            // 0 = 管理路径「全部」
-            'sub_module_ids' => ['0'],
-            'metadata' => [
-                'meta' => [
-                    'icon' => 'sidebar-team',
-                    'title' => '本机构患者',
-                    'component' => '/Patient/ManagedPatient',
-                    'customize' => true,
-                    'keepAlive' => true,
-                    'showCrowd' => false,
-                    'showStatus' => true,
+        return DB::transaction(function () use ($baselineCrowdId) {
+            // 事务内二次确认，避免并发调用重复插入
+            if ($this->presetExists()) {
+                return false;
+            }
+
+            return $this->save([[
+                'title' => '本机构患者',
+                'module_type' => 'crowd_patients',
+                'module_ids' => [$baselineCrowdId],
+                // 0 = 管理路径「全部」
+                'sub_module_ids' => ['0'],
+                'metadata' => [
+                    'meta' => [
+                        'icon' => 'sidebar-team',
+                        'title' => '本机构患者',
+                        'component' => '/Patient/ManagedPatient',
+                        'customize' => true,
+                        'keepAlive' => true,
+                        'showCrowd' => false,
+                        'showStatus' => true,
+                    ],
+                    'path' => '/Patient/' . Str::uuid()->toString(),
                 ],
-                'path' => '/Patient/' . Str::uuid()->toString(),
-            ],
-        ]], 'crowd_patients');
+            ]], 'crowd_patients');
+        });
+    }
+
+    /**
+     * 当前机构/病种/场景下是否已存在菜单模块
+     */
+    private function presetExists(): bool
+    {
+        return LowCodePersonalizeModule::query()
+            ->where('org_code', $this->getAffiliatedOrgCode())
+            ->where('disease_code', $this->getDiseaseCode())
+            ->where('scene_code', $this->getSceneCode())
+            ->exists();
     }
 
     private function reuseCrowdLayersByMetadataPath(Collection $historyModules): void
