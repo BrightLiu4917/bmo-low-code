@@ -269,12 +269,12 @@ class LowCodeListService extends LowCodeBaseService
 
     /**
      * @param  array  $inputArgs
-     * @param  int  $setCacheTtl  设置缓存时间
+     * @param  int  $setCacheTtl  设置缓存时间(默认0: 不缓存)
      *
      * @return void
      * @throws \Gupo\BetterLaravel\Exceptions\ServiceException
      */
-    public function queryCount(array $inputArgs = [], int $setCacheTtl = 10, array $customConfig = [])
+    public function queryCount(array $inputArgs = [], int $setCacheTtl = 0, array $customConfig = [])
     {
         try {
             // 解析code(code中可能携带中台的人群ID)
