@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace BrightLiu\LowCode\Services\LowCode;
 
 use BrightLiu\LowCode\Enums\Foundation\Logger;
+use BrightLiu\LowCode\Enums\Model\AdminPreference\SceneEnum;
+use BrightLiu\LowCode\Models\AdminPreference;
 use BrightLiu\LowCode\Models\LowCodeCrowdLayer;
 use BrightLiu\LowCode\Models\LowCodePersonalizeModule;
 use BrightLiu\LowCode\Services\BmpCheetahMedicalCrowdkitApiService;
@@ -44,13 +46,14 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
             $metadata['meta']['showStatus'] ??= true;
 
             return [
+                'id' => trim((string) ($item['id'] ?? '')),
                 'title' => $item['title'] ?? '',
                 'metadata' => $metadata,
                 'module_ids' => $moduleIds,
                 'sub_module_ids' => $subModuleIds,
                 'module_type' => $item['module_type'] ?? $defaultModuleType,
             ];
-        });
+        })->values();
 
         $allCrowdIds = $normalizedItems
             ->filter(fn (array $item) => 'crowd_patients' === $item['module_type'])
@@ -68,24 +71,28 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
                 : [];
 
             return [
-                'disease_code' => $this->getDiseaseCode(),
-                'scene_code' => $this->getSceneCode(),
-                'org_code' => $this->getAffiliatedOrgCode(),
-                'title' => $item['title'],
-                'metadata' => json_encode($item['metadata'] ?? []),
-                'module_id' => $moduleIds[0] ?? '',
-                'module_ids' => json_encode($moduleIds, JSON_UNESCAPED_UNICODE),
-                'module_meta' => json_encode($moduleMeta, JSON_UNESCAPED_UNICODE),
-                'sub_module_ids' => json_encode($subModuleIds, JSON_UNESCAPED_UNICODE),
-                'module_type' => $item['module_type'],
-                'created_at' => date('Y-m-d H:i:s'),
-                'weight' => 10000 - $index,
+                'id' => $item['id'],
+                'path' => $this->extractMetadataPath($item['metadata']),
+                'attributes' => [
+                    'disease_code' => $this->getDiseaseCode(),
+                    'scene_code' => $this->getSceneCode(),
+                    'org_code' => $this->getAffiliatedOrgCode(),
+                    'title' => $item['title'],
+                    'metadata' => json_encode($item['metadata'] ?? []),
+                    'module_id' => $moduleIds[0] ?? '',
+                    'module_ids' => json_encode($moduleIds, JSON_UNESCAPED_UNICODE),
+                    'module_meta' => json_encode($moduleMeta, JSON_UNESCAPED_UNICODE),
+                    'sub_module_ids' => json_encode($subModuleIds, JSON_UNESCAPED_UNICODE),
+                    'module_type' => $item['module_type'],
+                    'created_at' => date('Y-m-d H:i:s'),
+                    'weight' => 10000 - $index,
+                ],
             ];
         });
 
         if (
             $formattedItems
-                ->groupBy(fn ($item) => "{$item['module_type']}:{$item['title']}")
+                ->groupBy(fn ($item) => "{$item['attributes']['module_type']}:{$item['attributes']['title']}")
                 ->some(fn ($group) => count($group) > 1)
         ) {
             throw new ServiceException('标题重复');
@@ -108,13 +115,60 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
         }
 
         DB::transaction(function () use ($formattedItems, $historyModules) {
-            LowCodePersonalizeModule::query()
-                ->where('org_code', $this->getAffiliatedOrgCode())
-                ->where('scene_code', $this->getSceneCode())
-                ->where('disease_code', $this->getDiseaseCode())
-                ->delete();
+            // 按 metadata.path 复用已有行，保留自增 id，避免 list_code / 偏好设置 pkey 随保存漂移
+            $existingById = collect();
+            $existingByPath = [];
+            if (!empty($historyModules)) {
+                foreach ($historyModules as $module) {
+                    $existingById->put((string) $module->id, $module);
+                    $path = $this->extractMetadataPath($module->metadata);
+                    if ('' !== $path) {
+                        $existingByPath[$path][] = $module;
+                    }
+                }
+            }
 
-            LowCodePersonalizeModule::query()->insert($formattedItems->toArray());
+            $retainedIds = [];
+            $matchedIds = [];
+
+            foreach ($formattedItems as $item) {
+                $matched = null;
+                $path = $item['path'];
+
+                if ('' !== $path && !empty($existingByPath[$path])) {
+                    while (!empty($existingByPath[$path])) {
+                        $candidate = array_shift($existingByPath[$path]);
+                        if (!isset($matchedIds[(string) $candidate->id])) {
+                            $matched = $candidate;
+                            break;
+                        }
+                    }
+                } elseif ('' !== $item['id'] && $existingById->has($item['id']) && !isset($matchedIds[$item['id']])) {
+                    $matched = $existingById->get($item['id']);
+                }
+
+                if ($matched instanceof LowCodePersonalizeModule) {
+                    $matchedId = (string) $matched->getKey();
+                    $updateAttributes = $item['attributes'];
+                    // 保留原创建时间，id 自然也不在更新字段里
+                    unset($updateAttributes['created_at']);
+                    LowCodePersonalizeModule::query()
+                        ->whereKey($matched->getKey())
+                        ->update($updateAttributes);
+                    $matchedIds[$matchedId] = true;
+                    $retainedIds[] = $matchedId;
+                } else {
+                    $newId = LowCodePersonalizeModule::query()->insertGetId($item['attributes']);
+                    $newId = (string) $newId;
+                    $matchedIds[$newId] = true;
+                    $retainedIds[] = $newId;
+                }
+            }
+
+            $staleIds = array_values(array_diff($existingById->keys()->all(), array_values(array_unique($retainedIds))));
+            if (!empty($staleIds)) {
+                LowCodePersonalizeModule::query()->whereIn('id', $staleIds)->delete();
+            }
 
             if (!empty($historyModules)) {
                 $this->reuseCrowdLayersByMetadataPath($historyModules);
@@ -236,6 +290,8 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
                 ->where('module_type', 'personalize_module')
                 ->where('module_id', $oldModuleId)
                 ->update(['module_id' => $newModuleId]);
+
+            $this->reuseAdminPreferenceByModuleId($oldModuleId, $newModuleId);
         }
 
         $staleModuleIds = $historyPathToModuleId
@@ -251,6 +307,38 @@ final class LowCodePersonalizeModuleService extends LowCodeBaseService
                 ->where('module_type', 'personalize_module')
                 ->whereIn('module_id', $staleModuleIds)
                 ->delete();
+        }
+    }
+
+    /**
+     * 极端情况下（例如历史数据缺少 metadata.path）仍发生菜单 id 变化时，
+     * 同步迁移列偏好设置 pkey 中的菜单 id 段：`{listCode}#{crowdIds}#{moduleId}`。
+     */
+    private function reuseAdminPreferenceByModuleId(string $oldModuleId, string $newModuleId): void
+    {
+        $oldSuffix = '#' . $oldModuleId;
+        $newSuffix = '#' . $newModuleId;
+
+        try {
+            AdminPreference::query()
+                ->where('scene', SceneEnum::LIST_COLUMNS)
+                ->where('pkey', 'like', '%' . $oldSuffix)
+                ->get(['id', 'pkey'])
+                ->each(function (AdminPreference $preference) use ($oldSuffix, $newSuffix) {
+                    $pkey = (string) $preference->pkey;
+                    if (!str_ends_with($pkey, $oldSuffix)) {
+                        return;
+                    }
+
+                    $preference->pkey = substr($pkey, 0, -strlen($oldSuffix)) . $newSuffix;
+                    $preference->save();
+                });
+        } catch (Throwable $e) {
+            Logger::LARAVEL->error('Failed to migrate admin preference pkey for personalize module', [
+                'old_module_id' => $oldModuleId,
+                'new_module_id' => $newModuleId,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 

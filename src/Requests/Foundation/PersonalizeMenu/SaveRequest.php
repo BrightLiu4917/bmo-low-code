@@ -12,6 +12,7 @@ final class SaveRequest extends BaseRequest
     {
         return [
             'items' => ['bail', 'array'],
+            'items.*.id' => ['bail', 'nullable', 'integer'],
             'items.*.title' => ['bail', 'required', 'string', 'min:1', 'max:15'],
             'items.*.module_type' => ['bail', 'nullable', 'string'],
             'items.*.module_id' => ['bail', 'nullable', 'string'],
@@ -27,6 +28,7 @@ final class SaveRequest extends BaseRequest
     {
         return [
             'items' => '菜单项',
+            'items.*.id' => '菜单项ID',
             'items.*.title' => '菜单项标题',
             'items.*.module_type' => '菜单项模块类型',
             'items.*.module_id' => '菜单项模块ID',

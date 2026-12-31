@@ -47,11 +47,13 @@ final class LowCodeCrowdLayerService extends LowCodeBaseService
             throw new ServiceException('标题重复');
         }
 
-        DB::transaction(function () use ($formattedItems) {
+        DB::transaction(function () use ($formattedItems, $moduleId, $moduleType) {
             LowCodeCrowdLayer::query()
                 ->where('disease_code', $this->getDiseaseCode())
                 ->where('scene_code', $this->getSceneCode())
                 ->where('org_code', $this->getAffiliatedOrgCode())
+                ->where('module_id', $moduleId)
+                ->where('module_type', $moduleType)
                 ->delete();
 
             LowCodeCrowdLayer::query()->insert($formattedItems->toArray());
